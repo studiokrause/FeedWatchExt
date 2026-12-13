@@ -11,6 +11,10 @@ import de.daubli.feedwatch.settings.SettingsStore;
 
 public class Ndi {
     static {
+        // FFmpeg decoders for NDI HX. libndi dlopen()s them as libavutil-ndi.so.59 and libavcodec-ndi.so.61,
+        // which only resolves (by SONAME) once they are already loaded.
+        System.loadLibrary("avutil-ndi");
+        System.loadLibrary("avcodec-ndi");
         System.loadLibrary("ndi-wrapper");
     }
 

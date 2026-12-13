@@ -1,9 +1,8 @@
 name: Android Release
 
+# Manual only: releases of this fork are built locally. Running it needs the ANDROID_* signing secrets.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -162,6 +161,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: ${{ github.ref_name }}
+          body: |
+            > **Always check for the latest version** - we keep fixing bugs and adding new features: [all releases](https://github.com/studiokrause/FeedWatchExt/releases)
+
           files: |
             app/build/outputs/apk/release/feedwatch-${{ github.ref_name }}.apk
             apk.sha256

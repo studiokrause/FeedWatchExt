@@ -26,6 +26,16 @@
             android:layout_height="match_parent"
             android:visibility="gone"/>
 
+    <!-- Legend of the false colors, it can be dragged -->
+    <de.daubli.feedwatch.view.overlays.falsecolor.FalseColorScaleView
+            android:id="@+id/falseColorScaleView"
+            android:layout_width="44dp"
+            android:layout_height="220dp"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="12dp"
+            android:focusable="false"
+            android:visibility="gone"/>
+
     <!-- Places itself, it can be dragged and pinched -->
     <de.daubli.feedwatch.view.overlays.waveform.WaveformMonitorView
             android:id="@+id/waveformMonitorView"
@@ -169,6 +179,12 @@
                     style="@style/Widget.FeedWatch.ToolButton"
                     android:drawableTop="@drawable/ic_tool_grid"
                     android:text="@string/tool_grid"/>
+
+            <TextView
+                    android:id="@+id/falseColorButton"
+                    style="@style/Widget.FeedWatch.ToolButton"
+                    android:drawableTop="@drawable/ic_tool_false_color"
+                    android:text="@string/tool_false_color"/>
 
             <TextView
                     android:id="@+id/zebraButton"

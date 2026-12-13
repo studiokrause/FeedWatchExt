@@ -58,6 +58,8 @@ public class SettingsStore {
 
     private static final String FOCUS_PEAKING_MONO_KEY = "de.daubli.feedwatch.view.overlays.focusassist.mono";
 
+    private static final String FALSE_COLOR_ENABLED_KEY = "de.daubli.feedwatch.view.overlays.falsecolor.enabled";
+
     private static final String ZEBRA_ENABLED_KEY = "de.daubli.feedwatch.view.overlays.zebra.enabled";
 
     private static final String ZEBRA_THRESHOLD_KEY = "de.daubli.feedwatch.view.overlays.zebra.threshold";
@@ -325,6 +327,16 @@ public class SettingsStore {
     public void setFocusPeakingMono(boolean mono) {
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putBoolean(FOCUS_PEAKING_MONO_KEY, mono);
+        editor.apply();
+    }
+
+    public boolean isFalseColorEnabled() {
+        return sharedPreferences.getBoolean(FALSE_COLOR_ENABLED_KEY, false);
+    }
+
+    public void setFalseColorEnabled(boolean enabled) {
+        SharedPreferences.Editor editor = sharedPreferences.edit();
+        editor.putBoolean(FALSE_COLOR_ENABLED_KEY, enabled);
         editor.apply();
     }
 

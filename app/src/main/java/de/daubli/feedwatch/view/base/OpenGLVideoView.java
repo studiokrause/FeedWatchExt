@@ -12,6 +12,7 @@ import android.util.AttributeSet;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import de.daubli.feedwatch.ndi.FourCCType;
+import de.daubli.feedwatch.view.overlays.falsecolor.FalseColorOverlay;
 import de.daubli.feedwatch.view.overlays.focusassist.FocusAssistOverlay;
 import de.daubli.feedwatch.view.overlays.scope.ScopeCapture;
 import de.daubli.feedwatch.view.overlays.zebra.ZebraOverlay;
@@ -20,11 +21,18 @@ public class OpenGLVideoView extends GLSurfaceView {
 
     private GLVideoRenderer videoRenderer;
 
+    private FalseColorOverlay falseColorOverlay;
+
     private FocusAssistOverlay focusAssistOverlay;
 
     private ZebraOverlay zebraOverlay;
 
     private ScopeCapture scopeCapture;
+
+    // the gray background of focus peaking would paint over the false colors
+    private boolean focusPeakingMono;
+
+    private boolean falseColorEnabled;
 
     public OpenGLVideoView(@NonNull Context context) {
         super(context);
@@ -41,6 +49,10 @@ public class OpenGLVideoView extends GLSurfaceView {
 
         videoRenderer = new GLVideoRenderer();
         CompositeGLRenderer compositeRenderer = new CompositeGLRenderer(videoRenderer);
+
+        // first, the other tools draw over the false colors
+        falseColorOverlay = new FalseColorOverlay();
+        compositeRenderer.addOverlay(falseColorOverlay);
 
         focusAssistOverlay = new FocusAssistOverlay();
         compositeRenderer.addOverlay(focusAssistOverlay);
@@ -155,6 +167,22 @@ public class OpenGLVideoView extends GLSurfaceView {
             return;
         }
 
+        focusPeakingMono = mono;
+        applyFocusPeakingMono();
+    }
+
+    public void setFalseColorEnabled(boolean enabled) {
+        if (falseColorOverlay == null) {
+            return;
+        }
+
+        falseColorEnabled = enabled;
+        queueEvent(() -> falseColorOverlay.setEnabled(enabled));
+        applyFocusPeakingMono();
+    }
+
+    private void applyFocusPeakingMono() {
+        boolean mono = focusPeakingMono && !falseColorEnabled;
         queueEvent(() -> focusAssistOverlay.setMonoBackground(mono));
         requestRender();
     }

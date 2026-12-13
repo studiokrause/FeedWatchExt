@@ -271,6 +271,7 @@ public class StreamVideoActivity extends AppCompatActivity {
     }
 
     private void initMenu() {
+        initializeFalseColorButton();
         initializeZebraButton();
         initializeToggleFocusAssistButton();
         initializeToggleGridButton();
@@ -312,6 +313,9 @@ public class StreamVideoActivity extends AppCompatActivity {
             viewBinding.openGLVideoView.setFocusAssistEnabled(true);
             viewBinding.focusAssistButton.setActivated(true);
         }
+        if (settingsStore.isFalseColorEnabled()) {
+            setFalseColorEnabled(true);
+        }
         if (settingsStore.isZebraEnabled()) {
             viewBinding.openGLVideoView.setZebraOverlayEnabled(true);
             viewBinding.zebraButton.setActivated(true);
@@ -326,7 +330,7 @@ public class StreamVideoActivity extends AppCompatActivity {
     private void hideMonitoringUi() {
         View[] views = {viewBinding.sourceTypeBadge, viewBinding.sourceNameText, viewBinding.lowBandwidthChip,
                 viewBinding.tallyChip, viewBinding.resolutionChip, viewBinding.fpsChip, viewBinding.statsButton, viewBinding.formatChip,
-                viewBinding.gridButton, viewBinding.zebraButton, viewBinding.focusAssistButton,
+                viewBinding.gridButton, viewBinding.falseColorButton, viewBinding.zebraButton, viewBinding.focusAssistButton,
                 viewBinding.waveformButton, viewBinding.vectorscopeButton, viewBinding.tallyButton, viewBinding.audioMeterView, viewBinding.audioMeterSpace};
         for (View view : views) {
             view.setVisibility(View.GONE);
@@ -675,6 +679,21 @@ public class StreamVideoActivity extends AppCompatActivity {
     private boolean isPopupShowing() {
         return (toolSettingsPopup != null && toolSettingsPopup.isShowing())
                 || (statsPopup != null && statsPopup.isShowing());
+    }
+
+    private void initializeFalseColorButton() {
+        viewBinding.falseColorButton.setOnClickListener(view -> {
+            extendMenuTimeout();
+            setFalseColorEnabled(!new SettingsStore().isFalseColorEnabled());
+        });
+        viewBinding.falseColorScaleView.setOnClickListener(view -> onScreenTapped());
+    }
+
+    private void setFalseColorEnabled(boolean enabled) {
+        viewBinding.openGLVideoView.setFalseColorEnabled(enabled);
+        viewBinding.falseColorScaleView.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        viewBinding.falseColorButton.setActivated(enabled);
+        new SettingsStore().setFalseColorEnabled(enabled);
     }
 
     private void initializeZebraButton() {
@@ -1726,7 +1745,7 @@ public class StreamVideoActivity extends AppCompatActivity {
         }
         hudShown = false;
         View[] views = {viewBinding.hudLayout, viewBinding.lockBar, viewBinding.audioMeterView,
-                viewBinding.waveformMonitorView, viewBinding.vectorscopeView};
+                viewBinding.waveformMonitorView, viewBinding.vectorscopeView, viewBinding.falseColorScaleView};
         pipHiddenViews.clear();
         pipHiddenVisibilities.clear();
         for (View view : views) {

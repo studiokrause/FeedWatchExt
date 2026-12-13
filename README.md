@@ -1,4 +1,8 @@
-# FeedWatch
+# FeedWatchExt
+
+A fork of [daubli/FeedWatch](https://github.com/daubli/FeedWatch) that adds **NDI® HX reception** and a
+**false color** mode. Everything else is upstream FeedWatch 1.3.2; the live demo and APKs linked below are upstream's
+and do not contain these additions.
 
 Android app to view [NDI®](https://ndi.video/) or UVC (**U**SB **V**ideo **C**lass) feeds on an Android phone, with the
 monitoring tools of a field monitor. The same app also runs on [Android TV](#android-tv), operated with the remote.
@@ -20,7 +24,7 @@ monitoring tools of a field monitor. The same app also runs on [Android TV](#and
 
 ### Sources
 
-- **NDI® High Bandwidth** sources from the network. NDI® can be network-intensive, so a **USB-C Ethernet adapter** is
+- **NDI® High Bandwidth** and **NDI® HX** sources from the network. NDI® can be network-intensive, so a **USB-C Ethernet adapter** is
   strongly recommended.
 - **Additional NDI® senders** outside mDNS discovery can be added by their IP address in the Settings.
 - **NDI® Discovery Server**: enter one or more servers in the Settings to find senders through them in addition to
@@ -38,6 +42,7 @@ Tap a tool button to turn the tool on or off, long-press it for its settings.
 | Tool              | What it does                                                                                           |
 |-------------------|--------------------------------------------------------------------------------------------------------|
 | **Focus peaking** | Marks edges by their sharpness, not by their contrast, in red, yellow or blue, with adjustable sensitivity |
+| **False color**   | Colors the picture by brightness, from purple (0 IRE) to red (100 IRE), with a legend that can be dragged |
 | **Zebra**         | Stripes above a threshold from 50 to 100 IRE, 95 IRE by default                                        |
 | **Waveform**      | Luma or RGB; drag to move it, pinch to resize it                                                       |
 | **Vectorscope**   | Rec. 709 with targets for the 75% color bars and a skin tone line, trace in color or white, zoom 1× or 2× |
@@ -136,10 +141,10 @@ The APK is written to `app/build/outputs/apk/debug/`.
 
 ### Is NDI® HX supported?
 
-No, not at the moment. I built a working prototype, but receiving NDI® HX streams for longer than 5 minutes currently
-requires an NDI® Advanced SDK license. Even with such a license, which I do not have, publishing the source code would
-not help: the license itself cannot be published, so anyone who wanted to use the feature would have to obtain it
-on their own.
+Yes, H.264 and H.265 video with AAC audio. The NDI® library decodes them with the FFmpeg libraries in
+`app/libs/<abi>/` (built by `tools/build-ffmpeg-android.sh`, LGPL v2.1+). Decoding is done in software, so large or
+high frame rate streams cost more battery than full bandwidth NDI®. H.264, H.265 and AAC may be covered by patents;
+licensing them for distribution is the distributor's responsibility.
 
 ### Do I need Ethernet, or does Wi-Fi work?
 
@@ -170,5 +175,8 @@ Another app that opens USB cameras when they are attached can hold the card. Clo
 ## License
 
 This project is licensed under the Apache License 2.0. See the included [LICENSE](LICENSE) file.
+
+The bundled FFmpeg libraries are licensed under the
+[LGPL v2.1 or later](third_party/ffmpeg/COPYING.LGPLv2.1).
 
 NDI® is a registered trademark of Vizrt NDI AB. Visit [ndi.video](https://ndi.video/) for details.
