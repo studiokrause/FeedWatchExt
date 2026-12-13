@@ -1,16 +1,10 @@
 # FeedWatchExt
 
 A fork of [daubli/FeedWatch](https://github.com/daubli/FeedWatch) that adds **NDI® HX reception** and a
-**false color** mode. Everything else is upstream FeedWatch 1.3.2; the live demo and APKs linked below are upstream's
-and do not contain these additions.
+**false color** mode. Everything else is upstream FeedWatch 1.3.2.
 
 Android app to view [NDI®](https://ndi.video/) or UVC (**U**SB **V**ideo **C**lass) feeds on an Android phone, with the
 monitoring tools of a field monitor. The same app also runs on [Android TV](#android-tv), operated with the remote.
-
-- **[Try the live demo](https://feedwatch.daubli.de)**: the app runs right in your browser, with virtual sources and all
-  monitoring tools.
-- **[Download the latest APK](https://github.com/daubli/FeedWatch/releases/latest)** from the releases page. The app
-  runs on Android 7.1 (API level 25) and newer, on phones, tablets and Android TV.
 
 ## Contents
 
