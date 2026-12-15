@@ -3,15 +3,10 @@
 A fork of [daubli/FeedWatch](https://github.com/daubli/FeedWatch) 1.4.0 that adds a **false color** mode. NDI® HX
 and PTZ control are upstream's. The one difference in how NDI® HX is built: this fork keeps the FFmpeg libraries it
 needs in the repository (`app/ffmpeg-libs/`, built with `ffmpeg/build-android.sh`), so the APK decodes HX out of the
-box. The live demo and APK links below are upstream's and do not contain false color.
+box.
 
 Android app to view [NDI®](https://ndi.video/) or UVC (**U**SB **V**ideo **C**lass) feeds on an Android phone, with the
 monitoring tools of a field monitor. The same app also runs on [Android TV](#android-tv), operated with the remote.
-
-- **[Try the live demo](https://feedwatch.daubli.de)**: the app runs right in your browser, with virtual sources and all
-  monitoring tools.
-- **[Download the latest APK](https://github.com/daubli/FeedWatch/releases/latest)** from the releases page. The app
-  runs on Android 7.1 (API level 25) and newer, on phones, tablets and Android TV.
 
 ## Contents
 
