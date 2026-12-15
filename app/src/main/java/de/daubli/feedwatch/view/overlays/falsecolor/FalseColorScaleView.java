@@ -37,6 +37,8 @@ public class FalseColorScaleView extends View {
 
     private boolean dragging;
 
+    private boolean keyTonesOnly;
+
     public FalseColorScaleView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         density = getResources().getDisplayMetrics().density;
@@ -48,6 +50,14 @@ public class FalseColorScaleView extends View {
         textPaint.setFakeBoldText(true);
         textPaint.setTextAlign(Paint.Align.RIGHT);
         textPaint.setShadowLayer(3f * density, 0f, 0f, Color.BLACK);
+    }
+
+    /** shows the neutral grays dimmed, as the picture stays as it is there */
+    public void setKeyTonesOnly(boolean keyTonesOnly) {
+        if (this.keyTonesOnly != keyTonesOnly) {
+            this.keyTonesOnly = keyTonesOnly;
+            invalidate();
+        }
     }
 
     /** dragging moves the scale within its parent, a tap is a click */
@@ -117,6 +127,14 @@ public class FalseColorScaleView extends View {
             float top = barBottom - (barBottom - barTop) * next / range;
             barPaint.setColor(bands[i].color);
             canvas.drawRect(barLeft, top, barRight, bottom, barPaint);
+            if (keyTonesOnly && bands[i].neutral) {
+                // hatched: nothing is colored here
+                barPaint.setColor(0xCC000000);
+                canvas.drawRect(barLeft, top, barRight, bottom, barPaint);
+                for (float y = bottom; y > top; y -= 5f * density) {
+                    canvas.drawLine(barLeft, y, barRight, Math.max(top, y - 5f * density), linePaint);
+                }
+            }
 
             canvas.drawLine(barLeft - 4f * density, bottom, barLeft, bottom, linePaint);
             canvas.drawText(Integer.toString(bands[i].ire), barLeft - 6f * density, bottom + 3.5f * density,

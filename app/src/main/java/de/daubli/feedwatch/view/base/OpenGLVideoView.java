@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import de.daubli.feedwatch.ndi.FourCCType;
 import de.daubli.feedwatch.view.overlays.falsecolor.FalseColorOverlay;
+import de.daubli.feedwatch.view.overlays.lut.CubeLut;
 import de.daubli.feedwatch.view.overlays.focusassist.FocusAssistOverlay;
 import de.daubli.feedwatch.view.overlays.scope.ScopeCapture;
 import de.daubli.feedwatch.view.overlays.zebra.ZebraOverlay;
@@ -20,6 +21,8 @@ import de.daubli.feedwatch.view.overlays.zebra.ZebraOverlay;
 public class OpenGLVideoView extends GLSurfaceView {
 
     private GLVideoRenderer videoRenderer;
+
+    private CompositeGLRenderer compositeRenderer;
 
     private FalseColorOverlay falseColorOverlay;
 
@@ -48,7 +51,7 @@ public class OpenGLVideoView extends GLSurfaceView {
         setEGLContextClientVersion(2);
 
         videoRenderer = new GLVideoRenderer();
-        CompositeGLRenderer compositeRenderer = new CompositeGLRenderer(videoRenderer);
+        compositeRenderer = new CompositeGLRenderer(videoRenderer);
 
         // first, the other tools draw over the false colors
         falseColorOverlay = new FalseColorOverlay();
@@ -179,6 +182,36 @@ public class OpenGLVideoView extends GLSurfaceView {
         falseColorEnabled = enabled;
         queueEvent(() -> falseColorOverlay.setEnabled(enabled));
         applyFocusPeakingMono();
+    }
+
+    /** the neutral grays of the false colors show the picture as it is */
+    public void setFalseColorKeyTonesOnly(boolean keyTonesOnly) {
+        if (falseColorOverlay == null) {
+            return;
+        }
+
+        falseColorOverlay.setKeyTonesOnly(keyTonesOnly);
+        requestRender();
+    }
+
+    /** @param lut the color lookup table applied to the picture, null for none */
+    public void setLut(@Nullable CubeLut lut) {
+        if (compositeRenderer == null) {
+            return;
+        }
+
+        compositeRenderer.getLutPass().setLut(lut);
+        requestRender();
+    }
+
+    /** whether the LUT is also applied to what zebra, false color, peaking and the scopes measure */
+    public void setLutBeforeMetering(boolean beforeMetering) {
+        if (compositeRenderer == null) {
+            return;
+        }
+
+        compositeRenderer.setLutBeforeMetering(beforeMetering);
+        requestRender();
     }
 
     private void applyFocusPeakingMono() {

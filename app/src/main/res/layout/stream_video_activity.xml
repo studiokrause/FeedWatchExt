@@ -195,6 +195,12 @@
                     android:text="@string/tool_grid"/>
 
             <TextView
+                    android:id="@+id/lutButton"
+                    style="@style/Widget.FeedWatch.ToolButton"
+                    android:drawableTop="@drawable/ic_tool_lut"
+                    android:text="@string/tool_lut"/>
+
+            <TextView
                     android:id="@+id/falseColorButton"
                     style="@style/Widget.FeedWatch.ToolButton"
                     android:drawableTop="@drawable/ic_tool_false_color"

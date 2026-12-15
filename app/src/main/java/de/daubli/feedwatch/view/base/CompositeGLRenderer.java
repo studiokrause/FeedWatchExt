@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import de.daubli.feedwatch.view.overlays.Overlay;
+import de.daubli.feedwatch.view.overlays.lut.LutPass;
 
 public class CompositeGLRenderer implements GLSurfaceView.Renderer {
 
@@ -24,8 +25,26 @@ public class CompositeGLRenderer implements GLSurfaceView.Renderer {
 
     private int fboHeight = 0;
 
+    // the picture through the LUT, when that is applied before the overlays measure it
+    private int lutFbo = 0;
+
+    private int lutFboTexture = 0;
+
+    private final LutPass lutPass = new LutPass();
+
+    private volatile boolean lutBeforeMetering;
+
     public CompositeGLRenderer(GLVideoRenderer baseRenderer) {
         this.baseRenderer = baseRenderer;
+    }
+
+    public LutPass getLutPass() {
+        return lutPass;
+    }
+
+    /** whether the LUT also colors what the overlays and scopes measure, not only what is shown */
+    public void setLutBeforeMetering(boolean beforeMetering) {
+        lutBeforeMetering = beforeMetering;
     }
 
     public void addOverlay(Overlay overlay) {
@@ -79,10 +98,28 @@ public class CompositeGLRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisable(GLES20.GL_DITHER);
         GLES20.glDisable(GLES20.GL_BLEND);
 
-        FullscreenTextureRenderer.drawTexture(fboTexture);
+        Rect videoRect = baseRenderer.getVideoRect();
+        // what the overlays measure: the video as it is, or through the LUT
+        int meteredTexture = fboTexture;
+        boolean lutActive = lutPass.isActive();
+        if (lutActive && lutBeforeMetering && lutFbo != 0) {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, lutFbo);
+            GLES20.glViewport(0, 0, fboWidth, fboHeight);
+            lutPass.apply(fboTexture, videoRect.left, videoRect.top, videoRect.width(), videoRect.height(),
+                    baseRenderer.surfaceWidth, baseRenderer.surfaceHeight);
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+            GLES20.glViewport(0, 0, fboWidth, fboHeight);
+            meteredTexture = lutFboTexture;
+        }
+
+        if (lutActive && meteredTexture == fboTexture) {
+            lutPass.apply(fboTexture, videoRect.left, videoRect.top, videoRect.width(), videoRect.height(),
+                    baseRenderer.surfaceWidth, baseRenderer.surfaceHeight);
+        } else {
+            FullscreenTextureRenderer.drawTexture(meteredTexture);
+        }
 
         // 3) Draw overlays ON SCREEN, sampling fboTexture (no feedback loop)
-        Rect videoRect = baseRenderer.getVideoRect();
         boolean frameTextureReady = false;
         for (Overlay overlay : overlays) {
             if (!overlay.isEnabled()) {
@@ -99,19 +136,29 @@ public class CompositeGLRenderer implements GLSurfaceView.Renderer {
                 overlay.setFrameTexture(baseRenderer.getFrameTexture(), baseRenderer.getFrameTextureWidth(),
                         baseRenderer.getFrameTextureHeight());
             }
-            overlay.draw(fboTexture, videoRect.left, videoRect.top, videoRect.width(), videoRect.height(),
+            overlay.draw(meteredTexture, videoRect.left, videoRect.top, videoRect.width(), videoRect.height(),
                     baseRenderer.surfaceWidth, baseRenderer.surfaceHeight);
         }
     }
 
     private void initFBO(int width, int height) {
+        int[] target = createTarget(width, height);
+        fbo = target[0];
+        fboTexture = target[1];
+        target = createTarget(width, height);
+        lutFbo = target[0];
+        lutFboTexture = target[1];
+    }
+
+    /** @return the framebuffer and its texture */
+    private int[] createTarget(int width, int height) {
         int[] texIds = new int[1];
         int[] fboIds = new int[1];
 
         // Texture
         GLES20.glGenTextures(1, texIds, 0);
-        fboTexture = texIds[0];
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTexture);
+        int texture = texIds[0];
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
         GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA,
                 GLES20.GL_UNSIGNED_BYTE, null);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
@@ -122,10 +169,10 @@ public class CompositeGLRenderer implements GLSurfaceView.Renderer {
 
         // FBO
         GLES20.glGenFramebuffers(1, fboIds, 0);
-        fbo = fboIds[0];
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo);
+        int framebuffer = fboIds[0];
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer);
         GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D,
-                fboTexture, 0);
+                texture, 0);
 
         int status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER);
         if (status != GLES20.GL_FRAMEBUFFER_COMPLETE) {
@@ -134,6 +181,7 @@ public class CompositeGLRenderer implements GLSurfaceView.Renderer {
         }
 
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+        return new int[] { framebuffer, texture };
     }
 
     private void releaseFBO() {
@@ -144,6 +192,14 @@ public class CompositeGLRenderer implements GLSurfaceView.Renderer {
         if (fbo != 0) {
             GLES20.glDeleteFramebuffers(1, new int[] { fbo }, 0);
             fbo = 0;
+        }
+        if (lutFboTexture != 0) {
+            GLES20.glDeleteTextures(1, new int[] { lutFboTexture }, 0);
+            lutFboTexture = 0;
+        }
+        if (lutFbo != 0) {
+            GLES20.glDeleteFramebuffers(1, new int[] { lutFbo }, 0);
+            lutFbo = 0;
         }
     }
 }

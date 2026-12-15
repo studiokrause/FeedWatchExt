@@ -8,7 +8,8 @@ import android.opengl.GLES20;
 import de.daubli.feedwatch.view.overlays.Overlay;
 
 /**
- * Replaces the picture by the color of each pixel's brightness, see {@link FalseColorTable}.
+ * Replaces the picture by the color of each pixel's brightness, see {@link FalseColorTable}. With "key tones only"
+ * the neutral grays are transparent and show the picture drawn below.
  */
 public class FalseColorOverlay extends Overlay {
 
@@ -55,6 +56,14 @@ public class FalseColorOverlay extends Overlay {
 
     private int uColors;
 
+    private volatile boolean keyTonesOnly;
+
+    private boolean colorsUploadedForKeyTones;
+
+    public void setKeyTonesOnly(boolean keyTonesOnly) {
+        this.keyTonesOnly = keyTonesOnly;
+    }
+
     @Override
     public void draw(int videoTextureId, int videoRectLeft, int videoRectTop, int videoRectWidth, int videoRectHeight,
             int surfaceWidth, int surfaceHeight) {
@@ -63,6 +72,10 @@ public class FalseColorOverlay extends Overlay {
             initGL();
         }
         GLES20.glUseProgram(program);
+        boolean keyTones = keyTonesOnly;
+        if (keyTones != colorsUploadedForKeyTones) {
+            uploadColors(keyTones);
+        }
 
         float left = 2f * videoRectLeft / surfaceWidth - 1f;
         float right = 2f * (videoRectLeft + videoRectWidth) / surfaceWidth - 1f;
@@ -79,7 +92,14 @@ public class FalseColorOverlay extends Overlay {
         texCoordBuffer.clear();
         texCoordBuffer.put(new float[] { u0, v0, u0, v1, u1, v0, u1, v1 }).position(0);
 
-        GLES20.glDisable(GLES20.GL_BLEND);
+        if (keyTones) {
+            GLES20.glEnable(GLES20.GL_BLEND);
+            // the alpha of the window surface stays as it is
+            GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO,
+                    GLES20.GL_ONE);
+        } else {
+            GLES20.glDisable(GLES20.GL_BLEND);
+        }
 
         GLES20.glVertexAttribPointer(aPosition, 2, GLES20.GL_FLOAT, false, 0, vertexBuffer);
         GLES20.glEnableVertexAttribArray(aPosition);
@@ -97,6 +117,7 @@ public class FalseColorOverlay extends Overlay {
 
         GLES20.glDisableVertexAttribArray(aPosition);
         GLES20.glDisableVertexAttribArray(aTexCoord);
+        GLES20.glDisable(GLES20.GL_BLEND);
     }
 
     private void initGL() {
@@ -120,7 +141,6 @@ public class FalseColorOverlay extends Overlay {
         uTexture = GLES20.glGetUniformLocation(program, "uTexture");
         uColors = GLES20.glGetUniformLocation(program, "uColors");
 
-        byte[] pixels = FalseColorTable.lookupRgba();
         int[] textures = new int[1];
         GLES20.glGenTextures(1, textures, 0);
         colorTexture = textures[0];
@@ -130,8 +150,16 @@ public class FalseColorOverlay extends Overlay {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        uploadColors(keyTonesOnly);
+    }
+
+    private void uploadColors(boolean keyTones) {
+        byte[] pixels = FalseColorTable.lookupRgba(keyTones);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, colorTexture);
         GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, pixels.length / 4, 1, 0, GLES20.GL_RGBA,
                 GLES20.GL_UNSIGNED_BYTE, ByteBuffer.wrap(pixels));
+        colorsUploadedForKeyTones = keyTones;
     }
 
     private int compileShader(int type, String code) {

@@ -39,8 +39,8 @@ android {
         applicationId "com.studiokrause.feedwatchext"
         minSdk 25
         targetSdk 36
-        versionCode 11
-        versionName "1.4.1"
+        versionCode 12
+        versionName "1.4.2"
         buildConfigField "String", "GIT_COMMIT", "\"${gitCommit()}\""
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -74,6 +74,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // a debug build installs next to the signed release instead of failing on the signature
+            applicationIdSuffix ".debug"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

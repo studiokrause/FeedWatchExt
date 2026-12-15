@@ -62,6 +62,14 @@ public class SettingsStore {
 
     private static final String FALSE_COLOR_ENABLED_KEY = "de.daubli.feedwatch.view.overlays.falsecolor.enabled";
 
+    private static final String FALSE_COLOR_KEY_TONES_ONLY_KEY = "de.daubli.feedwatch.view.overlays.falsecolor.keytones";
+
+    private static final String LUT_ENABLED_KEY = "de.daubli.feedwatch.view.overlays.lut.enabled";
+
+    private static final String LUT_NAME_KEY = "de.daubli.feedwatch.view.overlays.lut.name";
+
+    private static final String LUT_BEFORE_METERING_KEY = "de.daubli.feedwatch.view.overlays.lut.beforemetering";
+
     private static final String ZEBRA_ENABLED_KEY = "de.daubli.feedwatch.view.overlays.zebra.enabled";
 
     private static final String ZEBRA_THRESHOLD_KEY = "de.daubli.feedwatch.view.overlays.zebra.threshold";
@@ -350,6 +358,39 @@ public class SettingsStore {
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putBoolean(FALSE_COLOR_ENABLED_KEY, enabled);
         editor.apply();
+    }
+
+    public boolean isFalseColorKeyTonesOnly() {
+        return sharedPreferences.getBoolean(FALSE_COLOR_KEY_TONES_ONLY_KEY, false);
+    }
+
+    public void setFalseColorKeyTonesOnly(boolean keyTonesOnly) {
+        sharedPreferences.edit().putBoolean(FALSE_COLOR_KEY_TONES_ONLY_KEY, keyTonesOnly).apply();
+    }
+
+    public boolean isLutEnabled() {
+        return sharedPreferences.getBoolean(LUT_ENABLED_KEY, false);
+    }
+
+    public void setLutEnabled(boolean enabled) {
+        sharedPreferences.edit().putBoolean(LUT_ENABLED_KEY, enabled).apply();
+    }
+
+    /** @return the name of the chosen LUT file, null for none */
+    public String getLutName() {
+        return sharedPreferences.getString(LUT_NAME_KEY, null);
+    }
+
+    public void setLutName(String name) {
+        sharedPreferences.edit().putString(LUT_NAME_KEY, name).apply();
+    }
+
+    public boolean isLutBeforeMetering() {
+        return sharedPreferences.getBoolean(LUT_BEFORE_METERING_KEY, false);
+    }
+
+    public void setLutBeforeMetering(boolean beforeMetering) {
+        sharedPreferences.edit().putBoolean(LUT_BEFORE_METERING_KEY, beforeMetering).apply();
     }
 
     public boolean isZebraEnabled() {

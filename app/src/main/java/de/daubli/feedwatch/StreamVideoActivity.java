@@ -2,6 +2,10 @@ package de.daubli.feedwatch;
 
 import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.widget.Toast;
+import android.net.Uri;
+import android.content.Context;
+import android.content.ActivityNotFoundException;
 import android.content.res.Configuration;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -19,6 +23,7 @@ import android.view.*;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.ToIntFunction;
@@ -36,6 +41,8 @@ import de.daubli.feedwatch.ndi.StreamNDIVideoRunner;
 import de.daubli.feedwatch.ptz.PtzControl;
 import de.daubli.feedwatch.ptz.PtzMode;
 import de.daubli.feedwatch.settings.SettingsStore;
+import de.daubli.feedwatch.view.overlays.lut.LutStore;
+import de.daubli.feedwatch.view.overlays.lut.CubeLut;
 import de.daubli.feedwatch.sources.VideoSource;
 import de.daubli.feedwatch.uvc.StreamUvcVideoRunner;
 import de.daubli.feedwatch.uvc.UVCSource;
@@ -108,6 +115,8 @@ public class StreamVideoActivity extends AppCompatActivity {
     private View lastHudFocus;
 
     @Nullable
+    private static final int REQUEST_LUT_FILE = 4711;
+
     private ToolSettingsPopup toolSettingsPopup;
 
     // the audio settings belong to the source they were opened for
@@ -278,8 +287,7 @@ public class StreamVideoActivity extends AppCompatActivity {
     }
 
     private void initMenu() {
-        initializeFalseColorButton();
-        initializeFalseColorButton();
+        initializeLutButton();
         initializeFalseColorButton();
         initializeZebraButton();
         initializeToggleFocusAssistButton();
@@ -323,15 +331,12 @@ public class StreamVideoActivity extends AppCompatActivity {
             viewBinding.openGLVideoView.setFocusAssistEnabled(true);
             viewBinding.focusAssistButton.setActivated(true);
         }
+        viewBinding.openGLVideoView.setFalseColorKeyTonesOnly(settingsStore.isFalseColorKeyTonesOnly());
+        viewBinding.falseColorScaleView.setKeyTonesOnly(settingsStore.isFalseColorKeyTonesOnly());
         if (settingsStore.isFalseColorEnabled()) {
             setFalseColorEnabled(true);
         }
-        if (settingsStore.isFalseColorEnabled()) {
-            setFalseColorEnabled(true);
-        }
-        if (settingsStore.isFalseColorEnabled()) {
-            setFalseColorEnabled(true);
-        }
+        restoreLut();
         if (settingsStore.isZebraEnabled()) {
             viewBinding.openGLVideoView.setZebraOverlayEnabled(true);
             viewBinding.zebraButton.setActivated(true);
@@ -346,7 +351,7 @@ public class StreamVideoActivity extends AppCompatActivity {
     private void hideMonitoringUi() {
         View[] views = {viewBinding.sourceTypeBadge, viewBinding.sourceNameText, viewBinding.lowBandwidthChip,
                 viewBinding.tallyChip, viewBinding.resolutionChip, viewBinding.fpsChip, viewBinding.statsButton, viewBinding.formatChip,
-                viewBinding.gridButton, viewBinding.falseColorButton, viewBinding.zebraButton, viewBinding.focusAssistButton,
+                viewBinding.gridButton, viewBinding.lutButton, viewBinding.falseColorButton, viewBinding.zebraButton, viewBinding.focusAssistButton,
                 viewBinding.waveformButton, viewBinding.vectorscopeButton, viewBinding.tallyButton, viewBinding.ptzButton,
                 viewBinding.audioMeterView, viewBinding.audioMeterSpace};
         for (View view : views) {
@@ -714,7 +719,144 @@ public class StreamVideoActivity extends AppCompatActivity {
             extendMenuTimeout();
             setFalseColorEnabled(!new SettingsStore().isFalseColorEnabled());
         });
+        viewBinding.falseColorButton.setOnLongClickListener(view -> {
+            showFalseColorSettings();
+            return true;
+        });
         viewBinding.falseColorScaleView.setOnClickListener(view -> onScreenTapped());
+    }
+
+    private void showFalseColorSettings() {
+        SettingsStore settingsStore = new SettingsStore();
+        ToolSettingsPopup popup = new ToolSettingsPopup(this, getString(R.string.false_color_settings_title))
+                .addChoices(getString(R.string.false_color_settings_bands),
+                        Arrays.asList(ToolSettingsPopup.Choice.text(getString(R.string.false_color_bands_all)),
+                                ToolSettingsPopup.Choice.text(getString(R.string.false_color_bands_key_tones))),
+                        settingsStore.isFalseColorKeyTonesOnly() ? 1 : 0, index -> {
+                            boolean keyTonesOnly = index == 1;
+                            settingsStore.setFalseColorKeyTonesOnly(keyTonesOnly);
+                            viewBinding.openGLVideoView.setFalseColorKeyTonesOnly(keyTonesOnly);
+                            viewBinding.falseColorScaleView.setKeyTonesOnly(keyTonesOnly);
+                            // the bands are only visible with false color on
+                            if (!settingsStore.isFalseColorEnabled()) {
+                                setFalseColorEnabled(true);
+                            }
+                        });
+        showToolSettings(popup, viewBinding.falseColorButton);
+    }
+
+    private void initializeLutButton() {
+        viewBinding.lutButton.setOnClickListener(view -> {
+            extendMenuTimeout();
+            SettingsStore settingsStore = new SettingsStore();
+            if (settingsStore.getLutName() == null) {
+                // nothing to switch on yet
+                chooseLutFile();
+                return;
+            }
+            setLutEnabled(!settingsStore.isLutEnabled());
+        });
+        viewBinding.lutButton.setOnLongClickListener(view -> {
+            showLutSettings();
+            return true;
+        });
+    }
+
+    private void setLutEnabled(boolean enabled) {
+        new SettingsStore().setLutEnabled(enabled);
+        viewBinding.lutButton.setActivated(enabled);
+        applyLut();
+    }
+
+    /** the stored table goes to the renderer, it is read away from the UI thread */
+    private void restoreLut() {
+        SettingsStore settingsStore = new SettingsStore();
+        viewBinding.openGLVideoView.setLutBeforeMetering(settingsStore.isLutBeforeMetering());
+        viewBinding.lutButton.setActivated(settingsStore.isLutEnabled() && settingsStore.getLutName() != null);
+        applyLut();
+    }
+
+    private void applyLut() {
+        SettingsStore settingsStore = new SettingsStore();
+        if (!settingsStore.isLutEnabled() || settingsStore.getLutName() == null) {
+            viewBinding.openGLVideoView.setLut(null);
+            return;
+        }
+        Context context = getApplicationContext();
+        new Thread(() -> {
+            CubeLut lut = LutStore.load(context);
+            runOnUiThread(() -> {
+                if (lut == null) {
+                    // the stored file is gone or damaged
+                    new SettingsStore().setLutName(null);
+                    new SettingsStore().setLutEnabled(false);
+                    viewBinding.lutButton.setActivated(false);
+                }
+                viewBinding.openGLVideoView.setLut(lut);
+            });
+        }, "lut-load").start();
+    }
+
+    private void chooseLutFile() {
+        dismissToolSettings();
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        // .cube has no registered MIME type
+        intent.setType("*/*");
+        try {
+            startActivityForResult(intent, REQUEST_LUT_FILE);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.lut_no_file_picker, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_LUT_FILE || resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        Context context = getApplicationContext();
+        new Thread(() -> {
+            try {
+                String name = LutStore.importFrom(context, uri);
+                runOnUiThread(() -> {
+                    SettingsStore settingsStore = new SettingsStore();
+                    settingsStore.setLutName(name);
+                    setLutEnabled(true);
+                });
+            } catch (IOException | RuntimeException e) {
+                runOnUiThread(() -> Toast.makeText(this, getString(R.string.lut_invalid, e.getMessage()),
+                        Toast.LENGTH_LONG).show());
+            }
+        }, "lut-import").start();
+    }
+
+    private void showLutSettings() {
+        SettingsStore settingsStore = new SettingsStore();
+        String name = settingsStore.getLutName();
+        ToolSettingsPopup popup = new ToolSettingsPopup(this, getString(R.string.lut_settings_title))
+                .addChoices(getString(R.string.lut_settings_file),
+                        Arrays.asList(ToolSettingsPopup.Choice.text(name != null ? name : getString(R.string.lut_choose_file)),
+                                ToolSettingsPopup.Choice.text(getString(R.string.lut_none))),
+                        name != null ? 0 : 1, index -> {
+                            if (index == 0) {
+                                chooseLutFile();
+                                return;
+                            }
+                            LutStore.delete(getApplicationContext());
+                            settingsStore.setLutName(null);
+                            setLutEnabled(false);
+                        })
+                .addChoices(getString(R.string.lut_settings_apply),
+                        Arrays.asList(ToolSettingsPopup.Choice.text(getString(R.string.lut_apply_picture)),
+                                ToolSettingsPopup.Choice.text(getString(R.string.lut_apply_before_metering))),
+                        settingsStore.isLutBeforeMetering() ? 1 : 0, index -> {
+                            settingsStore.setLutBeforeMetering(index == 1);
+                            viewBinding.openGLVideoView.setLutBeforeMetering(index == 1);
+                        });
+        showToolSettings(popup, viewBinding.lutButton);
     }
 
     private void setFalseColorEnabled(boolean enabled) {

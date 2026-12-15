@@ -19,7 +19,7 @@ public class FalseColorTableTest {
 
     @Test
     public void lookupTextureHasOnePixelPerLevel() {
-        byte[] pixels = FalseColorTable.lookupRgba();
+        byte[] pixels = FalseColorTable.lookupRgba(false);
 
         assertEquals((FalseColorTable.MAX_IRE + 1) * 4, pixels.length);
         // 55 IRE is pink
@@ -27,5 +27,17 @@ public class FalseColorTableTest {
         assertEquals((byte) 0x9E, pixels[55 * 4 + 1]);
         assertEquals((byte) 0x9E, pixels[55 * 4 + 2]);
         assertEquals((byte) 0xFF, pixels[55 * 4 + 3]);
+    }
+
+    @Test
+    public void keyTonesOnlyLeavesTheGraysTransparent() {
+        byte[] pixels = FalseColorTable.lookupRgba(true);
+
+        for (int ire = 0; ire <= FalseColorTable.MAX_IRE; ire++) {
+            boolean gray = (ire >= 20 && ire < 45) || (ire >= 60 && ire < 80);
+            assertEquals("ire " + ire, gray ? 0 : (byte) 0xFF, pixels[ire * 4 + 3]);
+        }
+        // the middle gray (50 IRE) is a reference for the exposure and stays colored
+        assertEquals((byte) 0xFF, pixels[50 * 4 + 3]);
     }
 }

@@ -39,7 +39,8 @@ Tap a tool button to turn the tool on or off, long-press it for its settings.
 | Tool              | What it does                                                                                           |
 |-------------------|--------------------------------------------------------------------------------------------------------|
 | **Focus peaking** | Marks edges by their sharpness, not by their contrast, in red, yellow or blue, with adjustable sensitivity |
-| **False color**   | Colors the picture by brightness, from purple (0 IRE) to red (100 IRE), with a legend that can be dragged |
+| **False color**   | Colors the picture by brightness, from purple (0 IRE) to red (100 IRE), with a legend that can be dragged. Hold the button for "Key tones only", which leaves the neutral grays uncolored |
+| **LUT**           | Applies a `.cube` look-up table (1D or 3D) from a file to the picture. Hold the button to choose the file and whether zebra, false color, peaking and the scopes measure the picture before or after the LUT |
 | **Zebra**         | Stripes above a threshold from 50 to 100 IRE, 95 IRE by default                                        |
 | **Waveform**      | Luma or RGB; drag to move it, pinch to resize it                                                       |
 | **Vectorscope**   | Rec. 709 with targets for the 75% color bars and a skin tone line, trace in color or white, zoom 1× or 2× |
