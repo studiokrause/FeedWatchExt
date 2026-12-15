@@ -10,12 +10,34 @@ import android.provider.Settings;
 import de.daubli.feedwatch.settings.SettingsStore;
 
 public class Ndi {
+    private static boolean hxDecoders;
+
     static {
-        // FFmpeg decoders for NDI HX. libndi dlopen()s them as libavutil-ndi.so.59 and libavcodec-ndi.so.61,
-        // which only resolves (by SONAME) once they are already loaded.
-        System.loadLibrary("avutil-ndi");
-        System.loadLibrary("avcodec-ndi");
+        loadHxDecoders();
         System.loadLibrary("ndi-wrapper");
+    }
+
+    /**
+     * libndi decodes NDI HX through FFmpeg, which it opens as libavutil-ndi.so.59 and libavcodec-ndi.so.61. Those
+     * names only resolve to libraries that are already loaded, so they have to be loaded first. The FFmpeg build
+     * (ffmpeg/build-android.sh) hands the decoding to MediaCodec. Without it HX sources show libndi's "decoder not
+     * found" picture.
+     */
+    private static void loadHxDecoders() {
+        try {
+            System.loadLibrary("avutil-ndi");
+            System.loadLibrary("avcodec-ndi");
+            hxDecoders = true;
+        } catch (UnsatisfiedLinkError e) {
+            android.util.Log.i("Ndi", "no FFmpeg for NDI HX in this build: " + e.getMessage());
+        }
+    }
+
+    /**
+     * @return whether this build carries the FFmpeg libraries for NDI HX
+     */
+    public static boolean hasHxDecoders() {
+        return hxDecoders;
     }
 
     public static void initialize(Context context) {

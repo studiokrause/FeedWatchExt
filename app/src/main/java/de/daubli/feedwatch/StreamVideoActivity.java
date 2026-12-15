@@ -33,6 +33,8 @@ import de.daubli.feedwatch.ndi.NdiAudioLevel;
 import de.daubli.feedwatch.ndi.NdiDiscoveryManager;
 import de.daubli.feedwatch.ndi.NdiSource;
 import de.daubli.feedwatch.ndi.StreamNDIVideoRunner;
+import de.daubli.feedwatch.ptz.PtzControl;
+import de.daubli.feedwatch.ptz.PtzMode;
 import de.daubli.feedwatch.settings.SettingsStore;
 import de.daubli.feedwatch.sources.VideoSource;
 import de.daubli.feedwatch.uvc.StreamUvcVideoRunner;
@@ -48,6 +50,8 @@ import de.daubli.feedwatch.view.overlays.framehelper.FrameLines;
 import de.daubli.feedwatch.view.overlays.framehelper.FramingGrid;
 import de.daubli.feedwatch.view.overlays.framehelper.GuideColor;
 import de.daubli.feedwatch.view.overlays.framehelper.SafeArea;
+import de.daubli.feedwatch.view.overlays.ptz.PtzGestureView;
+import de.daubli.feedwatch.view.overlays.ptz.PtzPadView;
 import de.daubli.feedwatch.view.overlays.vectorscope.VectorscopeMode;
 import de.daubli.feedwatch.view.overlays.vectorscope.VectorscopeZoom;
 import de.daubli.feedwatch.view.overlays.waveform.WaveformMode;
@@ -129,6 +133,9 @@ public class StreamVideoActivity extends AppCompatActivity {
     private float lastFrameRate = -1f;
 
     private String lastFormat;
+
+    // camera control is on, through the buttons or gestures
+    private boolean ptzActive;
 
     // the touch lock exists only for a touchscreen, a TV remote cannot press anything by accident
     private boolean lockAvailable;
@@ -272,12 +279,15 @@ public class StreamVideoActivity extends AppCompatActivity {
 
     private void initMenu() {
         initializeFalseColorButton();
+        initializeFalseColorButton();
+        initializeFalseColorButton();
         initializeZebraButton();
         initializeToggleFocusAssistButton();
         initializeToggleGridButton();
         initializeWaveformButton();
         initializeVectorscopeButton();
         initializeTallyButton();
+        initializePtzButton();
         initializeAudioButton();
         initializeStatsButton();
         initializeCloseButton();
@@ -316,6 +326,12 @@ public class StreamVideoActivity extends AppCompatActivity {
         if (settingsStore.isFalseColorEnabled()) {
             setFalseColorEnabled(true);
         }
+        if (settingsStore.isFalseColorEnabled()) {
+            setFalseColorEnabled(true);
+        }
+        if (settingsStore.isFalseColorEnabled()) {
+            setFalseColorEnabled(true);
+        }
         if (settingsStore.isZebraEnabled()) {
             viewBinding.openGLVideoView.setZebraOverlayEnabled(true);
             viewBinding.zebraButton.setActivated(true);
@@ -331,7 +347,8 @@ public class StreamVideoActivity extends AppCompatActivity {
         View[] views = {viewBinding.sourceTypeBadge, viewBinding.sourceNameText, viewBinding.lowBandwidthChip,
                 viewBinding.tallyChip, viewBinding.resolutionChip, viewBinding.fpsChip, viewBinding.statsButton, viewBinding.formatChip,
                 viewBinding.gridButton, viewBinding.falseColorButton, viewBinding.zebraButton, viewBinding.focusAssistButton,
-                viewBinding.waveformButton, viewBinding.vectorscopeButton, viewBinding.tallyButton, viewBinding.audioMeterView, viewBinding.audioMeterSpace};
+                viewBinding.waveformButton, viewBinding.vectorscopeButton, viewBinding.tallyButton, viewBinding.ptzButton,
+                viewBinding.audioMeterView, viewBinding.audioMeterSpace};
         for (View view : views) {
             view.setVisibility(View.GONE);
         }
@@ -482,7 +499,7 @@ public class StreamVideoActivity extends AppCompatActivity {
         if (locked) {
             dismissToolSettings();
             dismissStats();
-            // a finger still on a scope would otherwise never be lifted for it
+            // a finger still on the PTZ pad or a scope would otherwise never be lifted for it
             cancelTouches();
             hideMenuNow();
             showLock();
@@ -644,6 +661,10 @@ public class StreamVideoActivity extends AppCompatActivity {
             }
             return true;
         }
+        // on a TV the remote steers the camera while the control is on, back ends it
+        if (ptzActive && !isPopupShowing() && viewBinding.ptzPadView.handleKey(event)) {
+            return true;
+        }
         if (event.getAction() == KeyEvent.ACTION_DOWN && isNavigationKey(event.getKeyCode())) {
             // the first key only brings up the HUD, like the first tap
             if (!hudShown) {
@@ -666,6 +687,13 @@ public class StreamVideoActivity extends AppCompatActivity {
             return;
         }
         if (dismissToolSettings() || dismissStats()) {
+            return;
+        }
+        // the remote steers the camera, back gives it back to the HUD
+        if (ptzActive && SettingsStore.isTv()) {
+            setPtzActive(false);
+            lastHudFocus = viewBinding.ptzButton;
+            showHudForKeys();
             return;
         }
         // with a remote, back hides the HUD first, like the tap on the picture does
@@ -1065,6 +1093,165 @@ public class StreamVideoActivity extends AppCompatActivity {
             viewBinding.tallyButton.setActivated(enabled);
             settingsStore.setTallyEnabled(enabled);
         });
+    }
+
+    private void initializePtzButton() {
+        viewBinding.ptzButton.setOnClickListener(view -> {
+            extendMenuTimeout();
+            setPtzActive(!ptzActive);
+        });
+        viewBinding.ptzButton.setOnLongClickListener(view -> {
+            showPtzSettings();
+            return true;
+        });
+
+        viewBinding.ptzPadView.setListener(new PtzPadView.Listener() {
+
+            @Override
+            public void onPanTilt(float pan, float tilt) {
+                float speed = ptzSpeed();
+                PtzControl control = ptzControl();
+                if (control != null) {
+                    control.panTilt(pan * speed, tilt * speed);
+                }
+            }
+
+            @Override
+            public void onZoom(float direction) {
+                PtzControl control = ptzControl();
+                if (control != null) {
+                    control.zoom(direction * ptzSpeed());
+                }
+            }
+
+            @Override
+            public void onFocus(float direction) {
+                PtzControl control = ptzControl();
+                if (control != null) {
+                    control.focus(direction * ptzSpeed());
+                }
+            }
+
+            @Override
+            public void onAutoFocus() {
+                PtzControl control = ptzControl();
+                if (control != null) {
+                    control.autoFocus();
+                }
+            }
+        });
+
+        SettingsStore settingsStore = new SettingsStore();
+        // a TV has no touch, its remote steers with the pad
+        viewBinding.ptzPadView.setKeyMode(SettingsStore.isTv());
+        viewBinding.ptzPadView.setPlacement(settingsStore.getPtzPadX(), settingsStore.getPtzPadY());
+        viewBinding.ptzPadView.setOnPlacementChangedListener(
+                (x, y) -> new SettingsStore().setPtzPadPlacement(x, y));
+
+        viewBinding.ptzGestureView.setListener(new PtzGestureView.Listener() {
+
+            @Override
+            public void onPanTilt(float pan, float tilt) {
+                float speed = ptzSpeed();
+                PtzControl control = ptzControl();
+                if (control != null) {
+                    control.panTilt(pan * speed, tilt * speed);
+                }
+            }
+
+            @Override
+            public void onZoom(float speed) {
+                PtzControl control = ptzControl();
+                if (control != null) {
+                    control.zoom(speed * ptzSpeed());
+                }
+            }
+
+            @Override
+            public void onAutoFocus() {
+                PtzControl control = ptzControl();
+                if (control != null) {
+                    control.autoFocus();
+                }
+            }
+
+            @Override
+            public void onTap() {
+                onScreenTapped();
+            }
+        });
+    }
+
+    @Nullable
+    private PtzControl ptzControl() {
+        return runner != null ? runner.getPtzControl() : null;
+    }
+
+    /** The top speed set by the user, 0..1. */
+    private float ptzSpeed() {
+        return new SettingsStore().getPtzSpeed() / 100f;
+    }
+
+    /**
+     * Turns camera control on or off, in the mode chosen in its settings.
+     */
+    private void setPtzActive(boolean active) {
+        if (!active) {
+            // a move held while switching off would go on
+            viewBinding.ptzPadView.release();
+            viewBinding.ptzGestureView.release();
+            PtzControl control = ptzControl();
+            if (control != null) {
+                control.stop();
+            }
+        }
+        ptzActive = active;
+        viewBinding.ptzButton.setActivated(active);
+        PtzMode mode = new SettingsStore().getPtzMode();
+        viewBinding.ptzPadView.setVisibility(active && mode == PtzMode.PAD ? View.VISIBLE : View.GONE);
+        viewBinding.ptzGestureView.setVisibility(active && mode == PtzMode.GESTURES ? View.VISIBLE : View.GONE);
+        if (active && SettingsStore.isTv() && hudShown) {
+            // the keys steer now, the HUD would only cover the picture
+            hideMenuNow();
+        }
+    }
+
+    private void showPtzSettings() {
+        SettingsStore settingsStore = new SettingsStore();
+        PtzMode[] modes = PtzMode.values();
+
+        List<ToolSettingsPopup.Choice> choices = new ArrayList<>();
+        for (PtzMode mode : modes) {
+            choices.add(ToolSettingsPopup.Choice.text(getString(mode.getLabel())));
+        }
+
+        ToolSettingsPopup popup = new ToolSettingsPopup(this, getString(R.string.ptz_settings_title));
+        // a TV has no touch for gestures, its remote always steers with the pad
+        if (!SettingsStore.isTv()) {
+            popup.addChoices(getString(R.string.ptz_settings_mode), choices, settingsStore.getPtzMode().ordinal(),
+                    index -> {
+                        settingsStore.setPtzMode(modes[index]);
+                        // switching the mode means using it
+                        setPtzActive(false);
+                        setPtzActive(true);
+                    });
+        }
+        popup.addSlider(getString(R.string.ptz_settings_speed), 10, 100, settingsStore.getPtzSpeed(),
+                value -> getString(R.string.percent_value, value), settingsStore::setPtzSpeed);
+        showToolSettings(popup, viewBinding.ptzButton);
+    }
+
+    /**
+     * Called on the main thread when the source tells whether it can be steered.
+     */
+    public void onPtzSupported(boolean supported) {
+        if (viewerMode) {
+            return;
+        }
+        viewBinding.ptzButton.setVisibility(supported ? View.VISIBLE : View.GONE);
+        if (!supported && ptzActive) {
+            setPtzActive(false);
+        }
     }
 
     private void initializeAudioButton() {
@@ -1559,6 +1746,8 @@ public class StreamVideoActivity extends AppCompatActivity {
         super.onPause();
         dismissToolSettings();
         dismissStats();
+        // the camera must not keep moving once the stream is gone
+        setPtzActive(false);
 
         // In the floating window, or next to another app that has the focus, the stream stays on screen.
         // Should the window go away, onStop stops it. A stream that can float keeps running too: when the app is
@@ -1739,6 +1928,8 @@ public class StreamVideoActivity extends AppCompatActivity {
     private void enterPictureOnly() {
         dismissToolSettings();
         dismissStats();
+        // the window takes no touches, the camera must not keep moving
+        setPtzActive(false);
         menuHandler.removeCallbacks(hideMenuCallback);
         if (hideLockCallback != null) {
             menuHandler.removeCallbacks(hideLockCallback);

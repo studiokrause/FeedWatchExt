@@ -1,8 +1,9 @@
 # FeedWatchExt
 
-A fork of [daubli/FeedWatch](https://github.com/daubli/FeedWatch) that adds **NDI® HX reception** and a
-**false color** mode. Everything else is upstream FeedWatch 1.3.2; the live demo and APKs linked below are upstream's
-and do not contain these additions.
+A fork of [daubli/FeedWatch](https://github.com/daubli/FeedWatch) 1.4.0 that adds a **false color** mode. NDI® HX
+and PTZ control are upstream's. The one difference in how NDI® HX is built: this fork keeps the FFmpeg libraries it
+needs in the repository (`app/ffmpeg-libs/`, built with `ffmpeg/build-android.sh`), so the APK decodes HX out of the
+box. The live demo and APK links below are upstream's and do not contain false color.
 
 Android app to view [NDI®](https://ndi.video/) or UVC (**U**SB **V**ideo **C**lass) feeds on an Android phone, with the
 monitoring tools of a field monitor. The same app also runs on [Android TV](#android-tv), operated with the remote.
@@ -24,8 +25,9 @@ monitoring tools of a field monitor. The same app also runs on [Android TV](#and
 
 ### Sources
 
-- **NDI® High Bandwidth** and **NDI® HX** sources from the network. NDI® can be network-intensive, so a **USB-C Ethernet adapter** is
-  strongly recommended.
+- **NDI® High Bandwidth** and **NDI® HX** (H.264, HEVC) sources from the network. High Bandwidth streams can be
+  network-intensive, so a **USB-C Ethernet adapter** is strongly recommended for them. See
+  [Is NDI® HX supported?](#is-ndi-hx-supported)
 - **Additional NDI® senders** outside mDNS discovery can be added by their IP address in the Settings.
 - **NDI® Discovery Server**: enter one or more servers in the Settings to find senders through them in addition to
   mDNS, e.g. on a network that filters multicast. The NDI® library reads the server when the app starts, so the app
@@ -51,6 +53,14 @@ Tap a tool button to turn the tool on or off, long-press it for its settings.
 ### Stream
 
 - **NDI® tally**: red for program, green for preview, in the top bar and as a border around the picture.
+- **PTZ camera control**: NDI® cameras that can be steered get a PTZ button. Tap it to steer the camera, long-press it
+  to pick how and the top speed (10 to 100%):
+  - **Buttons**: a direction pad with auto focus in its middle, zoom on its left and focus on its right. A move lasts
+    while the button is held. Drag the panel by its grip to place it anywhere over the picture.
+  - **Gestures**: drag on the picture like a joystick, the camera moves the way the finger went and faster the further
+    it goes. Pinch to zoom, double-tap for auto focus.
+
+  Every move stops when the control is turned off, the stream is closed or it shrinks into picture-in-picture.
 - **Audio**: NDI® audio in sync with the picture, with a stereo level meter and a jitter buffer of 50 to 200 ms. Muted,
   the picture is shown with the lowest latency. For UVC sources the card's USB audio input is played and metered as
   well. This needs the microphone permission, which the app asks for together with the camera permission.
@@ -91,6 +101,9 @@ NDI® monitor.
 - **Touch lock and picture-in-picture** are for phones and tablets. A TV has no touch lock, and the stream keeps the
   TV's own behavior when the app is left.
 - **The audio meter stays on the bar** on a TV, since it is placed by dragging.
+- **PTZ cameras are steered with the remote**: the arrow keys pan and tilt while held, OK switches them to zoom (up and
+  down) and focus (right is closer), holding OK focuses automatically. Channel up and down zoom at any time, Back ends
+  the control. Gestures are not offered on a TV. The PTZ button shows once viewer mode is turned off.
 
 Tested on a Philips TV with Android 12. The APK is the same as for phones; install it on the TV by sideloading.
 
@@ -141,15 +154,31 @@ The APK is written to `app/build/outputs/apk/debug/`.
 
 ### Is NDI® HX supported?
 
-Yes, H.264 and H.265 video with AAC audio. The NDI® library decodes them with the FFmpeg libraries in
-`app/libs/<abi>/` (built by `tools/build-ffmpeg-android.sh`, LGPL v2.1+). Decoding is done in software, so large or
-high frame rate streams cost more battery than full bandwidth NDI®. H.264, H.265 and AAC may be covered by patents;
-licensing them for distribution is the distributor's responsibility.
+Yes, with the standard NDI® SDK, for H.264 and HEVC video and AAC audio. The device's own hardware decoders do the
+decoding.
+
+libndi does not decode NDI® HX itself. It loads FFmpeg at runtime, as `libavcodec-ndi.so.61` and
+`libavutil-ndi.so.59`, and hands it the compressed frames. FeedWatch brings a small FFmpeg build under these names that
+contains none of FFmpeg's own decoders, only its wrappers around Android's MediaCodec. So FFmpeg passes each frame on
+to the device's decoder and returns the decoded picture to libndi, which delivers it like any other NDI® frame. Two
+patches fit FFmpeg to what libndi passes:
+
+- The AAC wrapper answers to the name `aac` and reads sample rate and channels from the stream's configuration.
+- Some cameras send extradata of nothing but zero bytes, because their parameter sets come in the stream. FFmpeg
+  ignores it instead of rejecting every frame.
+
+An APK only carries files that end in `.so`, so the app loads both libraries before libndi. The dynamic linker then
+matches libndi's lookup by their SONAME.
+
+Upstream does not ship the FFmpeg libraries in its repository; this fork does. To rebuild them, use `ffmpeg/build-android.sh` (see
+[ffmpeg/README.md](ffmpeg/README.md)); without them, HX sources show libndi's "decoder not found" picture. FFmpeg and
+the two patches are licensed under the LGPL 2.1 or later.
 
 ### Do I need Ethernet, or does Wi-Fi work?
 
 NDI® High Bandwidth streams need a lot of bandwidth, so a USB-C Ethernet adapter gives the most stable picture. On
-Wi-Fi, turn on **Low Bandwidth Mode** to receive the sender's proxy stream instead.
+Wi-Fi, turn on **Low Bandwidth Mode** to receive the sender's proxy stream instead. NDI® HX streams are compressed and
+need far less bandwidth.
 
 ### My NDI® sender does not show up in the source list
 
@@ -176,7 +205,7 @@ Another app that opens USB cameras when they are attached can hold the card. Clo
 
 This project is licensed under the Apache License 2.0. See the included [LICENSE](LICENSE) file.
 
-The bundled FFmpeg libraries are licensed under the
-[LGPL v2.1 or later](third_party/ffmpeg/COPYING.LGPLv2.1).
+The app shows the licenses of the libraries it bundles under About → Third-party licenses: the NDI® SDK, Bonjour,
+FFmpeg, the USB capture libraries and the rest.
 
 NDI® is a registered trademark of Vizrt NDI AB. Visit [ndi.video](https://ndi.video/) for details.

@@ -1,5 +1,5 @@
 /build
 *.so
-# FFmpeg decoders for NDI HX, built by tools/build-ffmpeg-android.sh (LGPL)
-!/libs/*/*-ndi.so
+# FFmpeg for NDI HX, built by ffmpeg/build-android.sh (LGPL); this fork keeps the built libraries
+!/ffmpeg-libs/*/*-ndi.so
 *NDI*.h
